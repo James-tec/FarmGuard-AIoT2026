@@ -1,0 +1,57 @@
+---
+title: FarmGuard-AIoT System Architecture
+---
+flowchart TD
+    subgraph FIELD ["🌾 Field Nodes (ESP32)"]
+        S1[DHT22\nTemp & Humidity]
+        S2[Capacitive Sensor\nSoil Moisture]
+        S3[BH1750\nLight Intensity]
+        S4[Rain Sensor]
+        R1[Relay\nIrrigation Valve]
+        ESP[ESP32 MCU\nfirmware/main.ino]
+        S1 & S2 & S3 & S4 --> ESP
+        ESP --> R1
+    end
+
+    subgraph BROKER ["📡 MQTT Broker (Mosquitto)"]
+        MQ[eclipse-mosquitto:1883\nTopic: farmguard/#]
+    end
+
+    subgraph BACKEND ["🖥️ Node.js Backend (Express)"]
+        SRV[server.js\nMQTT Client + WS]
+        SR[sensorRoutes]
+        AR[alertRoutes]
+        IR[irrigationRoutes]
+        AUTH[authRoutes\nJWT]
+        THRESH[Threshold Engine]
+        AUTO[Auto-Irrigation Logic]
+        SRV --> SR & AR & IR & AUTH
+        SRV --> THRESH --> AR
+        SRV --> AUTO --> IR
+    end
+
+    subgraph DB ["🗄️ MongoDB"]
+        COL1[(SensorReading)]
+        COL2[(Alert)]
+        COL3[(IrrigationLog)]
+        COL4[(User)]
+    end
+
+    subgraph FRONTEND ["🌐 Browser Dashboard"]
+        HTML[index.html]
+        CSS[style.css]
+        APIJS[api.js\nREST client]
+        DASH[dashboard.js\nUI + Charts]
+        WS2[WebSocket client]
+        HTML --> CSS & APIJS & DASH
+        DASH --> APIJS & WS2
+    end
+
+    ESP -- "MQTT publish\nfarmguard/field1/soil_moisture" --> MQ
+    MQ -- "subscribe farmguard/#" --> SRV
+    SRV -- "persist" --> COL1 & COL2 & COL3
+    AUTH -- "validate" --> COL4
+    SRV -- "relay ON/OFF cmd" --> MQ
+    MQ -- "cmd topic" --> ESP
+    SRV -- "WebSocket broadcast" --> WS2
+    APIJS -- "REST /api/*" --> SR & AR & IR & AUTH

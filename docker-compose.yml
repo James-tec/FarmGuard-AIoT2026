@@ -1,0 +1,74 @@
+version: "3.9"
+
+# FarmGuard-AIoT – Local Development Stack
+# Services: TimescaleDB · Mosquitto MQTT broker · Dashboard backend
+#
+# Usage:
+#   docker-compose up -d
+#   docker-compose logs -f backend
+
+services:
+
+  # ── TimescaleDB ───────────────────────────────────
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: fg_timescaledb
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB      : farmguard
+      POSTGRES_USER    : postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - tsdb_data:/var/lib/postgresql/data
+    healthcheck:
+      test    : ["CMD-SHELL", "pg_isready -U postgres -d farmguard"]
+      interval: 10s
+      timeout : 5s
+      retries : 5
+
+  # ── Mosquitto MQTT Broker ─────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: fg_mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mqtt_data:/mosquitto/data
+      - mqtt_logs:/mosquitto/log
+
+  # ── Dashboard Backend ─────────────────────────────
+  backend:
+    build:
+      context   : ./dashboard
+      dockerfile: Dockerfile
+    container_name: fg_backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      PORT             : 3000
+      NODE_ENV         : production
+      DB_HOST          : timescaledb
+      DB_PORT          : 5432
+      DB_NAME          : farmguard
+      DB_USER          : postgres
+      DB_PASSWORD      : postgres
+      MQTT_BROKER_URL  : mqtt://mosquitto:1883
+      JWT_SECRET       : ${JWT_SECRET:-change_this_before_deploying}
+      IRRIGATION_ON_THRESHOLD : 35
+      IRRIGATION_OFF_THRESHOLD: 70
+
+volumes:
+  tsdb_data:
+  mqtt_data:
+  mqtt_logs:

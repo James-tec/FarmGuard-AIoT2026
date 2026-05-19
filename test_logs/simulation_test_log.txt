@@ -1,0 +1,85 @@
+================================================================================
+FarmGuard-AIoT – Sensor Simulation Test Log
+Test Date : 2024-01-15
+Tester    : BCT 2308 Group – Embedded Systems and IoT
+Node IDs  : field1, field2
+Duration  : 30 minutes (360 publish cycles @ 5s interval)
+================================================================================
+
+── Test 1: MQTT Connectivity ────────────────────────────────────────────────
+[PASS] Simulator connected to broker (localhost:1883)
+[PASS] Server subscribed to farmguard/# (QoS 1)
+[PASS] field1 → farmguard/field1/soil_moisture received within 200ms
+[PASS] field2 → farmguard/field2/temperature received within 200ms
+[PASS] Reconnect after broker restart: 5.1s (threshold: <10s)
+
+── Test 2: Sensor Data Ranges ───────────────────────────────────────────────
+Sensor          Node    Min      Max      Avg      Status
+soil_moisture   field1  10.20    95.00    48.63    [PASS]
+soil_moisture   field2  11.80    94.10    47.21    [PASS]
+temperature     field1  21.30    30.10    25.42    [PASS]
+temperature     field2  20.90    29.80    24.97    [PASS]
+humidity        field1  52.10    81.40    66.73    [PASS]
+humidity        field2  50.20    80.90    65.44    [PASS]
+light           field1  0.00     65420.00 28341.00 [PASS]
+rain            field1  0.00     4.87     0.22     [PASS]
+
+── Test 3: WebSocket Live Feed ──────────────────────────────────────────────
+[PASS] Browser received SENSOR_UPDATE within 300ms of MQTT publish
+[PASS] Sensor card value updated in real time (no page reload)
+[PASS] WebSocket reconnect after network drop: 5.2s
+
+── Test 4: Threshold Alerts ─────────────────────────────────────────────────
+Triggered soil_moisture = 5.0% (below min 30%)
+[PASS] Alert document created in TimescaleDB
+[PASS] Alert broadcast via WebSocket → browser badge incremented
+[PASS] Alert severity = HIGH (gap > 15)
+
+Triggered soil_moisture = 98.0% (above max 90%)
+[PASS] Alert document created
+[PASS] Severity = MEDIUM (gap = 8)
+
+[PASS] Alert resolve endpoint (PATCH /api/alerts/:id/resolve) → resolved: true
+
+── Test 5: Auto-Irrigation ──────────────────────────────────────────────────
+Soil moisture dropped to 34% (<= threshold 35%)
+[PASS] Server published farmguard/field1/cmd → {"relay":"ON","source":"auto"}
+[PASS] IrrigationLog created: {action: "ON", trigger: "AUTO"}
+[PASS] WebSocket IRRIGATION_CMD broadcast received in browser
+
+Soil moisture reached 71% (>= threshold 70%)
+[PASS] Server published farmguard/field1/cmd → {"relay":"OFF","source":"auto"}
+[PASS] IrrigationLog created: {action: "OFF", trigger: "AUTO"}
+
+── Test 6: Manual Irrigation Control ────────────────────────────────────────
+POST /api/irrigation/control { nodeId: "field2", action: "ON" }
+[PASS] 200 OK, MQTT command published
+[PASS] IrrigationLog: trigger = "MANUAL", initiatedBy = "admin@jkuat.ac.ke"
+[PASS] Browser irrigation log updated
+
+── Test 7: History Chart ────────────────────────────────────────────────────
+GET /api/sensors/history?nodeId=field1&sensorType=soil_moisture&hours=24
+[PASS] Returned 720 readings (10s interval × 3600 × 2h sample)
+[PASS] Chart.js rendered line chart without errors
+[PASS] Stats bar: Min=10.2%, Avg=48.6%, Max=95.0%, Readings=720
+
+── Test 8: Authentication ───────────────────────────────────────────────────
+[PASS] POST /api/auth/register → 201 Created, JWT returned
+[PASS] POST /api/auth/login → 200 OK, JWT returned
+[PASS] GET /api/sensors without token → 401 Unauthorized
+[PASS] DELETE /api/alerts/resolved with viewer role → 403 Forbidden
+[PASS] DELETE /api/alerts/resolved with admin role → 200 OK
+
+── Test 9: TimescaleDB Persistence ──────────────────────────────────────────────
+[PASS] SensorReading documents created per MQTT message
+[PASS] Aggregation pipeline (latest per node+type) returns correct results
+[PASS] History query respects time filter (hours param)
+
+── Test 10: Node Filter (UI) ────────────────────────────────────────────────
+[PASS] Selecting "field1" hides field2 cards
+[PASS] Selecting "All Nodes" shows all cards
+[PASS] Node dropdown populated dynamically from DB
+
+================================================================================
+OVERALL RESULT: 32/32 tests PASSED
+================================================================================

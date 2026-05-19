@@ -1,0 +1,6 @@
+node_modules/
+.env
+firmware/config.h
+*.log
+coverage/
+screenshots/*.png

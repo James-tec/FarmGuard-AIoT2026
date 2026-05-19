@@ -1,0 +1,58 @@
+---
+title: FarmGuard-AIoT Database Schema (MongoDB)
+---
+erDiagram
+
+    SensorReading {
+        ObjectId  _id
+        String    nodeId
+        String    sensorType
+        Number    value
+        String    unit
+        Number    rawADC
+        Date      timestamp
+        Date      createdAt
+        Date      updatedAt
+    }
+
+    Alert {
+        ObjectId  _id
+        String    nodeId
+        String    sensorType
+        Number    value
+        Object    threshold
+        String    severity
+        String    message
+        Boolean   resolved
+        Date      resolvedAt
+        String    resolvedBy
+        Date      createdAt
+        Date      updatedAt
+    }
+
+    IrrigationLog {
+        ObjectId  _id
+        String    nodeId
+        String    action
+        String    trigger
+        Number    soilMoisture
+        Number    durationSec
+        String    initiatedBy
+        Date      createdAt
+        Date      updatedAt
+    }
+
+    User {
+        ObjectId  _id
+        String    name
+        String    email
+        String    password
+        String    role
+        Date      createdAt
+        Date      updatedAt
+    }
+
+    SensorReading  ||--o{ Alert         : "triggers"
+    SensorReading  ||--o{ IrrigationLog : "triggers (soil_moisture)"
+    User           ||--o{ IrrigationLog : "initiates (MANUAL)"
+    User           ||--o{ Alert         : "resolves"
